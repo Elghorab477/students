@@ -2114,7 +2114,7 @@ render=()=>{baseRender();const u=$('#lu');if(u)u.value=MT?.u||''};
 init=async()=>{render();if(MT&&!STU.on&&!q)await open_().catch(e=>{toast(e.message,'er')})};
 if(q&&!STU.on)STU.lg=true;
 /* ===== لوحة الأدمن: تفتح بالرابط ?admin ===== */
-if(new URLSearchParams(location.search).has('admin')){
+if(window.ADMIN_PAGE){
  const AK='sms_adm';let list=null;
  const tok=()=>sessionStorage.getItem(AK);
  const box=h=>{$('#app').innerHTML=`<div class="login"><div class="c" style="width:min(560px,100%)">${h}</div></div>`};
@@ -2126,7 +2126,7 @@ if(new URLSearchParams(location.search).has('admin')){
   box(`<div class="bar"><h2>المدرسين (${N((list||[]).length)})</h2><span class="spacer"></span><button class="g s" onclick="aOut()">خروج</button></div>
   <label>مدرس جديد</label><input id="nu" dir="ltr" placeholder="username" autocomplete="off">${pwField('np1','باسورد 8 حروف على الأقل','','autocomplete="new-password"')}<div class="bar mt"><button class="b" onclick="aAdd()">إضافة</button></div>
   ${(list||[]).map(t=>`<div class="bar mt" data-u="${E(t.u)}"><b dir="ltr">${E(t.u)}</b><span class="tag ${t.on?'f':'n'}">${t.on?'شغال':'موقوف'}</span><span class="hint">${N(t.n)} طالب</span><span class="spacer"></span><button class="g s" onclick="aPw(this.parentNode.dataset.u)">تغيير الباسورد</button><button class="g s" onclick="aTog(this.parentNode.dataset.u)">${t.on?'إيقاف':'تشغيل'}</button></div>`).join('')}
-  <p class="hint mt">رابط دخول المدرسين: <b dir="ltr">${E(location.href.split(/[?#]/)[0])}</b></p>`)};
+  <p class="hint mt">رابط دخول المدرسين: <b dir="ltr">${E(location.href.split(/[?#]/)[0].replace(/admin\.html$/,''))}</b></p>`)};
  window.aIn=async()=>{try{const r=await base('a_login',{p_user:$('#au').value,p_pass:$('#ap').value});if(!r.ok)return $('#ae').textContent=r.error;sessionStorage.setItem(AK,r.token);await call('list')}catch(e){$('#ae').textContent=e.message}};
  window.aOut=out;
  window.aAdd=async()=>{if(await call('add',$('#nu').value,$('#np1').value))toast('تمت الإضافة ✓')};
@@ -2134,6 +2134,28 @@ if(new URLSearchParams(location.search).has('admin')){
  window.aPw=u=>{window._au=u;openM(`<h2>باسورد جديد لـ ${E(u)}</h2>${pwField('np2','8 حروف على الأقل')}<div class="bar mt"><button class="b" onclick="aPwGo()">حفظ</button><button class="g" onclick="closeM()">إلغاء</button></div>`)};
  window.aPwGo=async()=>{const v=$('#np2').value;if(await call('password',window._au,v)){closeM();toast('تم التغيير ✓')}};
  init=async()=>{render();if(tok())await call('list')};
+}
+/* ===== اختيارات الدخول من رابط واحد ===== */
+if(!window.ADMIN_PAGE){
+ const s0=stuRender;
+ stuRender=()=>{s0();const i=$('#sid');if(!i||q||STU.on)return;
+  (i.previousElementSibling||i).insertAdjacentHTML('beforebegin',`<label>اسم مستخدم المدرس</label><input id="stn" dir="ltr" value="${E(localStorage.getItem('sms_tname')||'')}" oninput="localStorage.setItem('sms_tname',this.value.trim().toLowerCase())">`)};
+}
+/* ===== حسابات المدرسين والاشتراكات ===== */
+if(window.ADMIN_PAGE){
+ const r2=render;let biz=null,busy=false;
+ const tip=n=>n<=100?300:n<=300?600:1000;
+ const load=async(x={})=>{busy=true;try{const r=await base('a_biz',{p_token:sessionStorage.getItem('sms_adm'),...x});if(!r.ok)throw new Error(r.error);biz=r.rows}catch(e){biz=[];toast(e.message,'er')}busy=false;render()};
+ render=()=>{r2();if(!sessionStorage.getItem('sms_adm')){biz=null;return}if(!biz){if(!busy)load();return}
+  const income=biz.filter(t=>t.on&&t.plan=='monthly').reduce((a,t)=>a+ +t.price,0);
+  document.querySelector('.login .c').insertAdjacentHTML('beforeend',`<div class="bar mt"><h2>الحسابات</h2><span class="spacer"></span><button class="g s" onclick="bLoad()">تحديث</button></div><p><b>دخلك الشهري من الاشتراكات: ${M(income)}</b></p>
+  ${biz.map(t=>`<div class="c mt" data-u="${E(t.u)}"><b dir="ltr">${E(t.u)}</b><p class="hint">${N(t.n)} طالب · متوسط مصاريف الطالب في السنة: ${M(t.n?Math.round(t.fees/t.n):0)}<br>حصّل الشهر ده: ${M(t.month)} · السعر المقترح ليك: ${M(tip(t.n))} في الشهر</p>
+  <p class="hint">${t.plan=='sale'?'شراء مرة واحدة':'اشتراك شهري'}: ${M(t.price)}${t.plan=='monthly'?' · مدفوع لحد: '+E(t.until||'لسه'):''}</p>
+  <div class="bar"><button class="g s" onclick="bEdit(this.closest('[data-u]').dataset.u)">تعديل الاتفاق</button>${t.plan=='monthly'?`<button class="b s" onclick="bPaid(this.closest('[data-u]').dataset.u)">دفع شهر</button>`:''}</div></div>`).join('')}`)};
+ window.bLoad=()=>load();
+ window.bPaid=u=>confirmM('تأكيد',`تسجيل دفع شهر لـ ${u}؟`,()=>load({p_user:u,p_paid:true}));
+ window.bEdit=u=>{const t=biz.find(x=>x.u==u);window._bu=u;openM(`<h2>اتفاق ${E(u)}</h2><label>النوع</label><select id="bp"><option value="monthly">اشتراك شهري</option><option value="sale" ${t.plan=='sale'?'selected':''}>شراء مرة واحدة</option></select><label>المبلغ (ج.م)</label><input id="bv" type="number" min="0" value="${+t.price}"><div class="bar mt"><button class="b" onclick="bSave()">حفظ</button><button class="g" onclick="closeM()">إلغاء</button></div>`)};
+ window.bSave=()=>{const x={p_user:window._bu,p_plan:$('#bp').value,p_price:+$('#bv').value||0};closeM();load(x)};
 }
 themeInit();
 init();
