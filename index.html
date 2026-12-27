@@ -2113,6 +2113,28 @@ const baseRender=render;
 render=()=>{baseRender();const u=$('#lu');if(u)u.value=MT?.u||''};
 init=async()=>{render();if(MT&&!STU.on&&!q)await open_().catch(e=>{toast(e.message,'er')})};
 if(q&&!STU.on)STU.lg=true;
+/* ===== لوحة الأدمن: تفتح بالرابط ?admin ===== */
+if(new URLSearchParams(location.search).has('admin')){
+ const AK='sms_adm';let list=null;
+ const tok=()=>sessionStorage.getItem(AK);
+ const box=h=>{$('#app').innerHTML=`<div class="login"><div class="c" style="width:min(560px,100%)">${h}</div></div>`};
+ const out=()=>{sessionStorage.removeItem(AK);list=null;render()};
+ const call=async(op,u,p)=>{try{const r=await base('a_api',{p_token:tok(),p_op:op,p_user:u||null,p_pass:p||null});
+  if(r.code==='expired'){out();return}if(!r.ok){toast(r.error,'er');return}list=r.teachers;render();return true}catch(e){toast(e.message,'er')}};
+ render=()=>{document.title='لوحة الأدمن';
+  if(!tok())return box(`<h2>دخول الأدمن</h2><label>اسم المستخدم</label><input id="au" autocomplete="username"><label>كلمة المرور</label>${pwField('ap','','','onkeydown="if(event.key==\'Enter\')aIn()"')}<p class="err" id="ae"></p><button class="b" style="width:100%" onclick="aIn()">دخول</button>`);
+  box(`<div class="bar"><h2>المدرسين (${N((list||[]).length)})</h2><span class="spacer"></span><button class="g s" onclick="aOut()">خروج</button></div>
+  <label>مدرس جديد</label><input id="nu" dir="ltr" placeholder="username" autocomplete="off">${pwField('np1','باسورد 8 حروف على الأقل','','autocomplete="new-password"')}<div class="bar mt"><button class="b" onclick="aAdd()">إضافة</button></div>
+  ${(list||[]).map(t=>`<div class="bar mt" data-u="${E(t.u)}"><b dir="ltr">${E(t.u)}</b><span class="tag ${t.on?'f':'n'}">${t.on?'شغال':'موقوف'}</span><span class="hint">${N(t.n)} طالب</span><span class="spacer"></span><button class="g s" onclick="aPw(this.parentNode.dataset.u)">تغيير الباسورد</button><button class="g s" onclick="aTog(this.parentNode.dataset.u)">${t.on?'إيقاف':'تشغيل'}</button></div>`).join('')}
+  <p class="hint mt">رابط دخول المدرسين: <b dir="ltr">${E(location.href.split(/[?#]/)[0])}</b></p>`)};
+ window.aIn=async()=>{try{const r=await base('a_login',{p_user:$('#au').value,p_pass:$('#ap').value});if(!r.ok)return $('#ae').textContent=r.error;sessionStorage.setItem(AK,r.token);await call('list')}catch(e){$('#ae').textContent=e.message}};
+ window.aOut=out;
+ window.aAdd=async()=>{if(await call('add',$('#nu').value,$('#np1').value))toast('تمت الإضافة ✓')};
+ window.aTog=u=>confirmM('تأكيد',`تغيير حالة حساب ${u}؟`,()=>call('toggle',u));
+ window.aPw=u=>{window._au=u;openM(`<h2>باسورد جديد لـ ${E(u)}</h2>${pwField('np2','8 حروف على الأقل')}<div class="bar mt"><button class="b" onclick="aPwGo()">حفظ</button><button class="g" onclick="closeM()">إلغاء</button></div>`)};
+ window.aPwGo=async()=>{const v=$('#np2').value;if(await call('password',window._au,v)){closeM();toast('تم التغيير ✓')}};
+ init=async()=>{render();if(tok())await call('list')};
+}
 themeInit();
 init();
 </script>
