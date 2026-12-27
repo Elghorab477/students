@@ -2159,6 +2159,39 @@ if(window.ADMIN_PAGE){
  window.bEdit=u=>{const t=biz.find(x=>x.u==u);window._bu=u;openM(`<h2>اتفاق ${E(u)}</h2><label>النوع</label><select id="bp"><option value="monthly">اشتراك شهري</option><option value="sale" ${t.plan=='sale'?'selected':''}>شراء مرة واحدة</option></select><label>المبلغ (ج.م)</label><input id="bv" type="number" min="0" value="${+t.price}"><div class="bar mt"><button class="b" onclick="bSave()">حفظ</button><button class="g" onclick="closeM()">إلغاء</button></div>`)};
  window.bSave=()=>{const x={p_user:window._bu,p_plan:$('#bp').value,p_price:+$('#bv').value||0};closeM();load(x)};
 }
+/* ===== اللوحة المالية ===== */
+{const r3=render;let F=null,T=[],busy=false,err='';
+const tk=()=>sessionStorage.getItem('sms_adm');
+const api=async(fn,x={})=>{const r=await base(fn,{p_token:tk(),...x});if(!r.ok)throw new Error(r.error);return r};
+const load=async()=>{busy=true;err='';try{const f=(await api('a_fin')).fin;T=(await api('a_biz')).rows;F={open:0,fixed:0,goal:0,plan:0,items:[],...f}}catch(e){err=e.message}busy=false;render()};
+const put=async()=>{try{await api('a_fin',{p_fin:F});toast('تم الحفظ ✓')}catch(e){toast(e.message,'er');F=null}render()};
+const ym=i=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+i);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const sum=(k,m)=>F.items.filter(x=>x.k==k&&(!m||x.d.startsWith(m))).reduce((a,x)=>a+x.a,0);
+const arrow=(now,old,good)=>now==old?'<span class="hint">● زي الشهر اللي فات</span>':`<span style="color:var(--${(now>old)==good?'ok':'er'})">${now>old?'▲':'▼'} ${M(Math.abs(now-old))} عن الشهر اللي فات</span>`;
+const card=(t,v,s='')=>`<div class="c"><small class="hint">${t}</small><b style="display:block;font-size:20px">${M(v)}</b><small>${s}</small></div>`;
+const fld=(id,l,v)=>`<div><label>${l}</label><input id="${id}" type="number" min="0" value="${v||''}"></div>`;
+render=()=>{r3();if(!tk()){F=null;err='';return}
+ const box=document.querySelector('.login .c');box.style.width='min(760px,100%)';
+ if(!F){if(err)box.insertAdjacentHTML('afterbegin',`<p class="err">اللوحة المالية: ${E(err)}</p><button class="g s" onclick="fLoad()">حاول تاني</button>`);else if(!busy)load();return}
+ const m=ym(0),p=ym(-1),i=sum('in',m),o=sum('out',m),bal=+F.open+sum('in')-sum('out'),saved=sum('sav');
+ const subs=T.filter(t=>t.on&&t.plan=='monthly'&&+t.price),exp=subs.reduce((a,t)=>a+ +t.price,0),late=subs.filter(t=>!t.until||t.until<today()),due=late.reduce((a,t)=>a+ +t.price,0);
+ const net=exp-F.fixed,fc=[1,2,3,4,5,6].map(n=>({m:ym(n),v:bal+net*n})),mx=Math.max(1,...fc.map(x=>Math.abs(x.v)));
+ const left=Math.max(0,F.goal-saved),rate=+F.plan||Math.max(0,net),pct=F.goal?Math.max(0,Math.min(100,Math.round(saved/F.goal*100))):0;
+ box.insertAdjacentHTML('afterbegin',`<h2>فلوسي</h2>
+ <div class="grid">${card('داخل لي الشهر ده',i,arrow(i,sum('in',p),true))}${card('صرفت الشهر ده',o,arrow(o,sum('out',p),false))}${card('المفروض معايا',bal,'منهم تحويش: '+M(saved)+' · متاح: '+M(bal-saved))}${card('لسه ليا عند المدرسين',due,late.map(t=>E(t.u)).join('، ')||'محدش متأخر ✓')}</div>
+ <h2 class="mt">توقعات 6 شهور</h2><p class="hint">لو كل المشتركين دفعوا (${M(exp)}) والمصروف الثابت ${M(F.fixed)}</p>
+ ${fc.map(x=>`<div class="bar"><small dir="ltr">${x.m}</small><div style="flex:1"><div style="height:10px;border-radius:9px;background:var(--${x.v<0?'er':'pri'});width:${Math.abs(x.v)/mx*100}%"></div></div><small>${net>0?'▲':net<0?'▼':'●'} ${M(x.v)}</small></div>`).join('')}
+ <h2 class="mt">التحويش</h2><p>${F.goal?`حوشت ${M(saved)} من ${M(F.goal)} (${N(pct)}%)${!left?' 🎉':rate?` · فاضل حوالي ${N(Math.ceil(left/rate))} شهر`:' · حدد مبلغ شهري'}`:'حدد هدفك تحت'}</p><div style="background:var(--line);border-radius:9px"><div style="height:12px;border-radius:9px;background:var(--ok);width:${pct}%"></div></div>
+ <div class="grid mt">${fld('fg','عايز أحوّش',F.goal)}${fld('fp','هحوّش كل شهر',F.plan)}${fld('fx','مصروفي الثابت في الشهر',F.fixed)}${fld('fo','رصيد البداية',F.open)}</div><button class="b mt" onclick="fSet()">حفظ الإعدادات</button>
+ <h2 class="mt">تسجيل حركة</h2><div class="grid"><div><label>النوع</label><select id="fk"><option value="in">دخل</option><option value="out">مصروف</option><option value="sav">تحويش</option></select></div>${fld('fa','المبلغ')}<div><label>البيان</label><input id="fn"></div></div><button class="b mt" onclick="fAdd()">إضافة</button>
+ ${F.items.map((x,j)=>`<div class="bar mt"><small dir="ltr">${E(x.d)}</small><span>${{in:'▲ دخل',out:'▼ مصروف',sav:'● تحويش'}[x.k]}</span><b>${M(x.a)}</b><span class="hint">${E(x.n)}</span><span class="spacer"></span><button class="g s" onclick="fDel(${j})">حذف</button></div>`).reverse().slice(0,15).join('')}<hr>`)};
+window.fLoad=load;
+window.fSet=()=>{for(const[k,id]of[['goal','fg'],['plan','fp'],['fixed','fx'],['open','fo']])F[k]=Math.max(0,+$('#'+id).value||0);put()};
+window.fAdd=()=>{const a=+$('#fa').value;if(!(a>0))return toast('اكتب المبلغ','er');F.items.push({d:today(),k:$('#fk').value,a,n:$('#fn').value.trim()});put()};
+window.fDel=j=>confirmM('حذف','تحذف الحركة دي؟',()=>{F.items.splice(j,1);put()});
+window.bPaid=u=>confirmM('تأكيد',`تسجيل دفع شهر لـ ${u}؟`,async()=>{const t=T.find(x=>x.u==u);try{if(!F||!t)throw new Error('حدّث الصفحة الأول');await api('a_biz',{p_user:u,p_paid:true});F.items.push({d:today(),k:'in',a:+t.price,n:'اشتراك '+u});await put();await load();bLoad()}catch(e){toast(e.message,'er')}});
+const e0=window.bSave;window.bSave=()=>{e0();setTimeout(load,1500)};
+}
 themeInit();
 init();
 </script>
