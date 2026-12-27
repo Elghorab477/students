@@ -1166,12 +1166,12 @@ function safeStoragePath(folder,filename){
  return folder+'/'+Date.now()+'_'+randCode()+'.'+ext;
 }
 function storagePublicUrl(path){
- return CLOUD.u.replace(/\/+$/,'')+'/storage/v1/object/public/'+encodeURIComponent(D.lms.bucket||'lessons')+'/'+path;
+ return CLOUD.u.replace(/\/+$/,'')+'/storage/v1/object/public/'+encodeURIComponent('lessons')+'/'+path;
 }
 function uploadToSupabase(file,folder,onProg){
  return new Promise((resolve,reject)=>{
   if(!cloudOn())return reject(new Error('اربط Supabase الأول من صفحة الإعدادات'));
-  const bucket=D.lms.bucket||'lessons';
+  const bucket='lessons';
   const path=safeStoragePath(folder,file.name);
   const url=CLOUD.u.replace(/\/+$/,'')+'/storage/v1/object/'+encodeURIComponent(bucket)+'/'+path;
   const xhr=new XMLHttpRequest();
@@ -1179,7 +1179,7 @@ function uploadToSupabase(file,folder,onProg){
   xhr.open('POST',url,true);
   xhr.setRequestHeader('apikey',CLOUD.k);
   if(/^eyJ/.test(CLOUD.k))xhr.setRequestHeader('Authorization','Bearer '+CLOUD.k);
-  xhr.setRequestHeader('x-upsert','true');
+  xhr.setRequestHeader('x-upsert','false');
   xhr.setRequestHeader('Content-Type',file.type||'application/octet-stream');
   xhr.upload.onprogress=e=>{if(e.lengthComputable&&onProg)onProg(Math.round(e.loaded/e.total*100),e.loaded,e.total)};
   xhr.onload=()=>{
@@ -1202,12 +1202,12 @@ function uploadToSupabase(file,folder,onProg){
 }
 async function deleteFromSupabase(path){
  if(!path||!cloudOn())return;
- const bucket=D.lms.bucket||'lessons';
+ const bucket='lessons';
  try{await fetch(CLOUD.u.replace(/\/+$/,'')+'/storage/v1/object/'+encodeURIComponent(bucket)+'/'+path,{method:'DELETE',headers:storageHeaders(CLOUD.k)})}catch(e){}
 }
 async function testStorage(){
  if(!cloudOn())return toast('اربط Supabase الأول','er');
- const bucket=D.lms.bucket||'lessons';
+ const bucket='lessons';
  try{
   const r=await fetch(CLOUD.u.replace(/\/+$/,'')+'/storage/v1/object/list/'+encodeURIComponent(bucket),{method:'POST',headers:storageHeaders(CLOUD.k,{'Content-Type':'application/json'}),body:JSON.stringify({prefix:'',limit:5})});
   if(r.ok)toast('مجلد التخزين ('+bucket+') شغال وجاهز للرفع ✓');
@@ -2072,6 +2072,47 @@ function stuVidCard(v,pr){
  </div></div>`;
 }
 
+/* ===== حسابات المدرسين ===== */
+const MTK='sms_mt',base=rpc,q=new URLSearchParams(location.search).get('t');
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},put=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+if(q)localStorage.setItem('sms_tname',q);
+let MT=get(MTK);
+const blank=()=>({year:D.year,seq:0,st:[],sub:[],pay:[],fin:{goal:0,items:[]}});
+rpc=async(fn,b={})=>{
+ if(fn.startsWith('student_'))return base('s_api',{p_teacher:q||localStorage.getItem('sms_tname')||'',p_op:fn.slice(8),a:b});
+ if(fn=='app_status')return{ok:true,students:D.st.length,activated:Object.values(D.acc||{}).filter(x=>x.on).length};
+ const r=await base('t_api',{p_token:MT&&MT.token,p_op:fn.replace('admin_',''),a:{...b,ver:MT&&MT.ver}});
+ if(r.code==='expired')drop();
+ else if(r.ok&&(fn=='admin_push'&&b.p_dataset||fn=='admin_pull')){MT.ver=r.ver;if(fn=='admin_push')MT.dirty=0;put(MTK,MT)}
+ return r};
+function drop(){localStorage.removeItem(MTK);localStorage.removeItem(CLK);if(MT&&!MT.dirty)localStorage.removeItem('sms');setTimeout(()=>location.reload(),1200)}
+const push=()=>cloudPush(true,true).then(()=>{CLOUD.err=''}).catch(e=>{CLOUD.err=e.message;toast(e.message,'er')});
+cloudAutoSync=()=>{if(!MT)return;clearTimeout(SYNC_T);SYNC_T=setTimeout(async()=>{if(SYNC_BUSY)return cloudAutoSync();SYNC_BUSY=true;await push();SYNC_BUSY=false},1500)};
+save=()=>{put('sms',D);if(MT){MT.dirty=1;put(MTK,MT);cloudAutoSync()}};
+portalUrl=()=>location.href.split(/[?#]/)[0]+'?t='+encodeURIComponent(MT?MT.u:'');
+async function open_(){
+ CLOUD.pw=MT.token;CLOUD.auto=true;
+ if(MT.dirty){await push();if(MT.dirty){if(!confirm('فيه تعديلات ما اترفعتش. تسيبها وتحمّل نسخة السحابة؟')){authed=true;return render()}MT.dirty=0;put(MTK,MT)}}
+ const r=await rpc('admin_pull');if(!r.ok)return;
+ const old=get('sms');
+ D=r.dataset||blank();
+ if(!r.dataset&&old&&old.st&&old.st.length&&!localStorage.getItem('sms_old')&&confirm('تنقل بيانات الجهاز ده لحساب '+MT.u+'؟'))D=old;
+ if(old&&!localStorage.getItem('sms_old'))put('sms_old',old);
+ fixD();applyStatus(r.students);put('sms',D);authed=true;render();if(!r.dataset)save();
+}
+login=async()=>{const u=$('#lu').value.trim().toLowerCase();try{const r=await base('t_login',{p_user:u,p_pass:$('#lp').value});if(!r.ok)return $('#le').textContent=r.error;
+ if(get(MTK)?.u!==u)MT=null;MT={...MT,u,token:r.token};put(MTK,MT);await open_()}catch(e){$('#le').textContent=e.message}};
+logout=async()=>{if(MT&&MT.dirty)await push();if(MT&&MT.dirty)return toast('فيه تعديلات لسه ما اترفعتش، اتأكد من النت','er');drop()};
+cloudChangePwGo=async()=>{const r=await rpc('admin_change_password',{p_old:$('#opw').value,p_new:$('#npw').value});if(!r.ok)return $('#cpe').textContent=r.error;closeM();toast('تم التغيير ✓')};
+cloudCard=()=>`<div class="c" style="margin-bottom:14px"><b>حسابك: ${E(MT?.u)}</b><p class="hint">رابط طلابك: <b dir="ltr" style="word-break:break-all">${E(portalUrl())}</b></p><div class="bar"><button class="b" onclick="quickSync()">مزامنة ونشر</button><button class="g" onclick="copyTxt(portalUrl())">نسخ الرابط</button><button class="g" onclick="cloudChangePw()">تغيير الباسورد</button></div></div>`;
+const allow=async(path,del)=>(await base('t_file',{p_token:MT&&MT.token,p_path:path,p_del:del})).ok;
+const basePath=safeStoragePath,baseUp=uploadToSupabase,baseDel=deleteFromSupabase;
+uploadToSupabase=async(file,folder,onProg)=>{const p=basePath(folder,file.name);if(!await allow(p,false))throw new Error('مفيش صلاحية رفع، سجّل دخول تاني');safeStoragePath=()=>p;const job=baseUp(file,folder,onProg);safeStoragePath=basePath;return job};
+deleteFromSupabase=async path=>{if(path&&await allow(path,true))await baseDel(path)};
+const baseRender=render;
+render=()=>{baseRender();const u=$('#lu');if(u)u.value=MT?.u||''};
+init=async()=>{render();if(MT&&!STU.on&&!q)await open_().catch(e=>{toast(e.message,'er')})};
+if(q&&!STU.on)STU.lg=true;
 themeInit();
 init();
 </script>
