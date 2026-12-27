@@ -2192,6 +2192,13 @@ window.fDel=j=>confirmM('حذف','تحذف الحركة دي؟',()=>{F.items.spl
 window.bPaid=u=>confirmM('تأكيد',`تسجيل دفع شهر لـ ${u}؟`,async()=>{const t=T.find(x=>x.u==u);try{if(!F||!t)throw new Error('حدّث الصفحة الأول');await api('a_biz',{p_user:u,p_paid:true});F.items.push({d:today(),k:'in',a:+t.price,n:'اشتراك '+u});await put();await load();bLoad()}catch(e){toast(e.message,'er')}});
 const e0=window.bSave;window.bSave=()=>{e0();setTimeout(load,1500)};
 }
+/* ===== تنسيق عريض ===== */
+{const r4=render;
+document.head.insertAdjacentHTML('beforeend',`<style>.login.wide{display:block;padding:20px}.login.wide>.c{width:100%!important;max-width:1400px!important;margin:auto;background:none;border:0;box-shadow:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:16px;align-items:start}.sec{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;min-width:0}.sec.full{grid-column:1/-1}.sec hr{display:none}</style>`);
+render=()=>{r4();const box=document.querySelector('.login .c');if(!sessionStorage.getItem('sms_adm')||!box||box.querySelector('.sec'))return;
+ box.parentNode.classList.add('wide');let s;
+ for(const el of [...box.children]){if(!s||el.matches('h2')||el.querySelector(':scope>h2')){s=document.createElement('div');s.className='sec'+(el.textContent.startsWith('فلوسي')?' full':'');box.appendChild(s)}s.appendChild(el)}};
+}
 themeInit();
 init();
 </script>
