@@ -2127,7 +2127,7 @@ if(window.ADMIN_PAGE){
   if(!tok())return box(`<h2>دخول الأدمن</h2><label>اسم المستخدم</label><input id="au" autocomplete="username"><label>كلمة المرور</label>${pwField('ap','','','onkeydown="if(event.key==\'Enter\')aIn()"')}<p class="err" id="ae"></p><button class="b" style="width:100%" onclick="aIn()">دخول</button>`);
   box(`<div class="bar"><h2>المدرسين (${N((list||[]).length)})</h2><span class="spacer"></span><button class="g s" onclick="aOut()">خروج</button></div>
   <label>مدرس جديد</label><input id="nu" dir="ltr" placeholder="username" autocomplete="off">${pwField('np1','باسورد 8 حروف على الأقل','','autocomplete="new-password"')}<div class="bar mt"><button class="b" onclick="aAdd()">إضافة</button></div>
-  ${(list||[]).map(t=>`<div class="bar mt" data-u="${E(t.u)}"><b dir="ltr">${E(t.u)}</b><span class="tag ${t.on?'f':'n'}">${t.on?'شغال':'موقوف'}</span><span class="hint">${N(t.n)} طالب</span><span class="spacer"></span><button class="g s" onclick="aPw(this.parentNode.dataset.u)">تغيير الباسورد</button><button class="g s" onclick="aTog(this.parentNode.dataset.u)">${t.on?'إيقاف':'تشغيل'}</button></div>`).join('')}
+  ${(list||[]).map(t=>`<div class="bar mt" data-u="${E(t.u)}"><b dir="ltr">${E(t.u)}</b><span class="tag ${t.on?'f':'n'}">${t.on?'شغال':'موقوف'}</span><span class="hint">${N(t.n)} طالب</span><span class="spacer"></span><button class="g s" onclick="aPw(this.parentNode.dataset.u)">تغيير الباسورد</button><button class="g s" onclick="aTog(this.parentNode.dataset.u)">${t.on?'إيقاف':'تشغيل'}</button><button class="g s" style="color:var(--er)" onclick="aDel(this.parentNode.dataset.u)">حذف</button></div>`).join('')}
   <p class="hint mt">رابط دخول المدرسين: <b dir="ltr">${E(location.href.split(/[?#]/)[0].replace(/admin\.html$/,''))}</b></p>`)};
  window.aIn=async()=>{try{const r=await base('a_login',{p_user:$('#au').value,p_pass:$('#ap').value});if(!r.ok)return $('#ae').textContent=r.error;sessionStorage.setItem(AK,r.token);await call('list')}catch(e){$('#ae').textContent=e.message}};
  window.aOut=out;
@@ -2208,6 +2208,13 @@ render=()=>{r4();const box=document.querySelector('.login .c');if(!sessionStorag
  themeBtn()};
 window.aGo=t=>{tab=t;render();window.scrollTo(0,0)};
 }
+/* ===== حذف مدرس نهائياً ===== */
+window.aDel=u=>{window._du=u;openM(`<h2>حذف ${E(u)} نهائياً</h2><p class="hint">هيتمسح حسابه وطلابه وبياناته وملفاته، ومفيش رجوع. اكتب اسم المستخدم للتأكيد.</p><input id="dc" dir="ltr" autocomplete="off"><div class="bar mt"><button class="b" style="background:var(--er)" onclick="aDelGo()">حذف نهائي</button><button class="g" onclick="closeM()">إلغاء</button></div>`)};
+window.aDelGo=async()=>{const u=window._du;if($('#dc').value.trim()!==u)return toast('الاسم مش مطابق','er');closeM();toast('جارٍ الحذف…','');
+ const call=async final=>{const r=await base('a_del',{p_token:sessionStorage.getItem('sms_adm'),p_user:u,p_final:final});if(!r.ok)throw new Error(r.error);return r};
+ try{for(const path of (await call(false)).files){const r=await fetch(CLOUD.u+'/storage/v1/object/lessons/'+path,{method:'DELETE',headers:storageHeaders(CLOUD.k)});
+   if(!r.ok&&!/not.?found/i.test(await r.text()))throw new Error('ملف ما اتمسحش، المدرس اتوقف بس. حاول تاني')}
+  await call(true);location.reload()}catch(e){toast(e.message,'er')}};
 themeInit();
 init();
 </script>
