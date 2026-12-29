@@ -2152,8 +2152,8 @@ if(window.ADMIN_PAGE){
   const income=biz.filter(t=>t.on&&t.plan=='monthly').reduce((a,t)=>a+ +t.price,0);
   document.querySelector('.login .c').insertAdjacentHTML('beforeend',`<div class="bar mt"><h2>الحسابات</h2><span class="spacer"></span><button class="g s" onclick="bLoad()">تحديث</button></div><p><b>دخلك الشهري من الاشتراكات: ${M(income)}</b></p>
   ${biz.map(t=>`<div class="c mt" data-u="${E(t.u)}"><b dir="ltr">${E(t.u)}</b><p class="hint">${N(t.n)} طالب · متوسط مصاريف الطالب في السنة: ${M(t.n?Math.round(t.fees/t.n):0)}<br>حصّل الشهر ده: ${M(t.month)} · السعر المقترح ليك: ${M(tip(t.n))} في الشهر</p>
-  <p class="hint">${t.plan=='sale'?'شراء مرة واحدة':'اشتراك شهري'}: ${M(t.price)}${t.plan=='monthly'?' · مدفوع لحد: '+E(t.until||'لسه'):''}</p>
-  <div class="bar"><button class="g s" onclick="bEdit(this.closest('[data-u]').dataset.u)">تعديل الاتفاق</button>${t.plan=='monthly'?`<button class="b s" onclick="bPaid(this.closest('[data-u]').dataset.u)">دفع شهر</button>`:''}</div></div>`).join('')}`)};
+  <p class="hint">${{sale:'شراء مرة واحدة',none:'الاشتراك ملغي'}[t.plan]||'اشتراك شهري'}: ${M(t.price)}${t.plan=='monthly'?' · مدفوع لحد: '+E(t.until||'لسه'):''}</p>
+  <div class="bar"><button class="g s" onclick="bEdit(this.closest('[data-u]').dataset.u)">تعديل الاتفاق</button>${t.plan=='monthly'?`<button class="b s" onclick="bPaid(this.closest('[data-u]').dataset.u)">دفع شهر</button><button class="g s" style="color:var(--er)" onclick="bCancel(this.closest('[data-u]').dataset.u)">إلغاء الاشتراك</button>`:''}</div></div>`).join('')}`)};
  window.bLoad=()=>load();
  window.bPaid=u=>confirmM('تأكيد',`تسجيل دفع شهر لـ ${u}؟`,()=>load({p_user:u,p_paid:true}));
  window.bEdit=u=>{const t=biz.find(x=>x.u==u);window._bu=u;openM(`<h2>اتفاق ${E(u)}</h2><label>النوع</label><select id="bp"><option value="monthly">اشتراك شهري</option><option value="sale" ${t.plan=='sale'?'selected':''}>شراء مرة واحدة</option></select><label>المبلغ (ج.م)</label><input id="bv" type="number" min="0" value="${+t.price}"><div class="bar mt"><button class="b" onclick="bSave()">حفظ</button><button class="g" onclick="closeM()">إلغاء</button></div>`)};
@@ -2184,12 +2184,15 @@ render=()=>{r3();if(!tk()){F=null;err='';return}
  <h2 class="mt">التحويش</h2><p>${F.goal?`حوشت ${M(saved)} من ${M(F.goal)} (${N(pct)}%)${!left?' 🎉':rate?` · فاضل حوالي ${N(Math.ceil(left/rate))} شهر`:' · حدد مبلغ شهري'}`:'حدد هدفك تحت'}</p><div style="background:var(--line);border-radius:9px"><div style="height:12px;border-radius:9px;background:var(--ok);width:${pct}%"></div></div>
  <div class="grid mt">${fld('fg','عايز أحوّش',F.goal)}${fld('fp','هحوّش كل شهر',F.plan)}${fld('fx','مصروفي الثابت في الشهر',F.fixed)}${fld('fo','رصيد البداية',F.open)}</div><button class="b mt" onclick="fSet()">حفظ الإعدادات</button>
  <h2 class="mt">تسجيل حركة</h2><div class="grid"><div><label>النوع</label><select id="fk"><option value="in">دخل</option><option value="out">مصروف</option><option value="sav">تحويش</option></select></div>${fld('fa','المبلغ')}<div><label>البيان</label><input id="fn"></div></div><button class="b mt" onclick="fAdd()">إضافة</button>
- ${F.items.map((x,j)=>`<div class="bar mt"><small dir="ltr">${E(x.d)}</small><span>${{in:'▲ دخل',out:'▼ مصروف',sav:'● تحويش'}[x.k]}</span><b>${M(x.a)}</b><span class="hint">${E(x.n)}</span><span class="spacer"></span><button class="g s" onclick="fDel(${j})">حذف</button></div>`).reverse().slice(0,15).join('')}<hr>`)};
+ ${F.items.map((x,j)=>`<div class="bar mt"><small dir="ltr">${E(x.d)}</small><span>${{in:'▲ دخل',out:'▼ مصروف',sav:'● تحويش',note:'✕ إلغاء'}[x.k]}</span><b>${M(x.a)}</b><span class="hint">${E(x.n)}</span><span class="spacer"></span><button class="g s" onclick="fDel(${j})">حذف</button></div>`).reverse().slice(0,15).join('')}<hr>`)};
 window.fLoad=load;
 window.fSet=()=>{for(const[k,id]of[['goal','fg'],['plan','fp'],['fixed','fx'],['open','fo']])F[k]=Math.max(0,+$('#'+id).value||0);put()};
 window.fAdd=()=>{const a=+$('#fa').value;if(!(a>0))return toast('اكتب المبلغ','er');F.items.push({d:today(),k:$('#fk').value,a,n:$('#fn').value.trim()});put()};
 window.fDel=j=>confirmM('حذف','تحذف الحركة دي؟',()=>{F.items.splice(j,1);put()});
-window.bPaid=u=>confirmM('تأكيد',`تسجيل دفع شهر لـ ${u}؟`,async()=>{const t=T.find(x=>x.u==u);try{if(!F||!t)throw new Error('حدّث الصفحة الأول');await api('a_biz',{p_user:u,p_paid:true});F.items.push({d:today(),k:'in',a:+t.price,n:'اشتراك '+u});await put();await load();bLoad()}catch(e){toast(e.message,'er')}});
+const sync=async()=>{window.aRefresh();await put();await load();bLoad()};
+window.bPaid=u=>{const t=T.find(x=>x.u==u);if(!F||!t)return toast('حدّث الصفحة الأول','er');window._pu=u;openM(`<h2>دفع شهر: ${E(u)}</h2><label>المبلغ اللي دفعه (ج.م)</label><input id="pv" type="number" min="1" value="${+t.price||''}"><div class="bar mt"><button class="b" id="pgo" onclick="bPaidGo()">تسجيل الدفع</button><button class="g" onclick="closeM()">رجوع</button></div>`)};
+window.bPaidGo=async()=>{const u=window._pu,v=+$('#pv').value;if(!(v>0))return toast('اكتب المبلغ','er');closeM();try{await api('a_biz',{p_user:u,p_price:v,p_paid:true});F.items.push({d:today(),k:'in',a:v,n:'اشتراك '+u});await sync()}catch(e){toast(e.message,'er')}};
+window.bCancel=u=>confirmM('إلغاء الاشتراك',`تلغي اشتراك ${u}؟`,async()=>{try{if(!F)throw new Error('حدّث الصفحة الأول');await api('a_biz',{p_user:u,p_plan:'none'});F.items.push({d:today(),k:'note',a:0,n:'إلغاء اشتراك '+u});await sync()}catch(e){toast(e.message,'er')}});
 const e0=window.bSave;window.bSave=()=>{e0();setTimeout(load,1500)};
 }
 /* ===== نفس شكل صفحة المدرس ===== */
@@ -2215,6 +2218,17 @@ window.aDelGo=async()=>{const u=window._du;if($('#dc').value.trim()!==u)return t
  try{for(const path of (await call(false)).files){const r=await fetch(CLOUD.u+'/storage/v1/object/lessons/'+path,{method:'DELETE',headers:storageHeaders(CLOUD.k)});
    if(!r.ok&&!/not.?found/i.test(await r.text()))throw new Error('ملف ما اتمسحش، المدرس اتوقف بس. حاول تاني')}
   await call(true);location.reload()}catch(e){toast(e.message,'er')}};
+/* ===== تنبيه الأدمن بالمتأخرين ===== */
+{const r=render;let rows=null,busy=false;
+const get=()=>{busy=true;base('a_biz',{p_token:sessionStorage.getItem('sms_adm')}).then(x=>{rows=x.ok?x.rows:[];busy=false;render()}).catch(()=>{rows=[];busy=false})};
+window.aRefresh=()=>{rows=null};
+render=()=>{r();if(!sessionStorage.getItem('sms_adm')){rows=null;return}if(!rows){if(!busy)get();return}
+ const page=document.querySelector('.adm .page');if(!page)return;
+ const L=rows.filter(t=>t.on&&t.plan=='monthly'&&+t.price).map(t=>({...t,d:t.until?Math.round((Date.parse(t.until)-Date.parse(today()))/864e5):null})).filter(t=>t.d===null||t.d<=3);
+ if(L.length)page.insertAdjacentHTML('afterbegin',`<div class="c" style="background:var(--wnbg);color:var(--wn)"><b>${ic('bell',18)} تنبيه الاشتراكات (${N(L.length)})</b>${L.map(t=>`<p style="margin:6px 0 0"><b dir="ltr">${E(t.u)}</b> — ${t.d===null?'لسه ما دفعش':t.d<0?'ما دفعش، الاشتراك انتهى يوم '+E(t.until):'هيخلص يوم '+E(t.until)} (${M(t.price)})</p>`).join('')}</div>`)};
+const g=window.aGo;window.aGo=t=>{rows=null;g(t)};
+const s=window.bSave;window.bSave=()=>{s();setTimeout(()=>{rows=null;render()},1500)};
+}
 themeInit();
 init();
 </script>
