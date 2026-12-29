@@ -2192,7 +2192,7 @@ window.fDel=j=>confirmM('حذف','تحذف الحركة دي؟',()=>{F.items.spl
 const sync=async()=>{window.aRefresh();await put();await load();bLoad()};
 window.bPaid=u=>{const t=T.find(x=>x.u==u);if(!F||!t)return toast('حدّث الصفحة الأول','er');window._pu=u;openM(`<h2>دفع شهر: ${E(u)}</h2><label>المبلغ اللي دفعه (ج.م)</label><input id="pv" type="number" min="1" value="${+t.price||''}"><div class="bar mt"><button class="b" id="pgo" onclick="bPaidGo()">تسجيل الدفع</button><button class="g" onclick="closeM()">رجوع</button></div>`)};
 window.bPaidGo=async()=>{const u=window._pu,v=+$('#pv').value;if(!(v>0))return toast('اكتب المبلغ','er');closeM();try{await api('a_biz',{p_user:u,p_price:v,p_paid:true});F.items.push({d:today(),k:'in',a:v,n:'اشتراك '+u});await sync()}catch(e){toast(e.message,'er')}};
-window.bCancel=u=>confirmM('إلغاء الاشتراك',`تلغي اشتراك ${u}؟`,async()=>{try{if(!F)throw new Error('حدّث الصفحة الأول');await api('a_biz',{p_user:u,p_plan:'none'});F.items.push({d:today(),k:'note',a:0,n:'إلغاء اشتراك '+u});await sync()}catch(e){toast(e.message,'er')}});
+window.bCancel=u=>confirmM('إلغاء الاشتراك',`تلغي اشتراك ${u}؟ هو وطلابه مش هيقدروا يدخلوا.`,async()=>{try{if(!F)throw new Error('حدّث الصفحة الأول');await api('a_biz',{p_user:u,p_plan:'none'});if(T.find(x=>x.u==u)?.on)await api('a_api',{p_op:'toggle',p_user:u});F.items.push({d:today(),k:'note',a:0,n:'إلغاء اشتراك '+u});await sync();location.reload()}catch(e){toast(e.message,'er')}});
 const e0=window.bSave;window.bSave=()=>{e0();setTimeout(load,1500)};
 }
 /* ===== نفس شكل صفحة المدرس ===== */
